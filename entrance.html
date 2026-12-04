@@ -302,15 +302,19 @@ const BACK_X = X0;
 // (one ceiling here; the shared code asks for its height)
 const CEILINGS = { flat: { label: 'Flat', z: H } };
 let ceilKey = 'flat';
-// the light: two trimless downlights, and a recessed LED profile in the ceiling along the slats (the slot), grazing them
-const DOWNLIGHTS = [[50.17, 16.02], [51.32, 16.02]];
-const SLOT = { x0: 50.585, x1: 51.905, y: 14.885, w: 0.035, d: 0.04 };
+// the light, as the electro plan has it (the user, 2026-12-04): one trimless downlight (J-L2); in place of the other an
+// LED line flush in the ceiling (J-L1), from the facade to the corridor wall on the line of the porch's (J-L7), carrying
+// it on into the hall through the front door; no slot grazing the hooks (J-L3), no line under the bench (J-L5)
+const DOWNLIGHTS = [[51.32, 16.02]];
+const HALL_LINE = { x: 50.3, w: 0.012 };
 // outside: the porch under a cantilevered anthracite canopy (its soffit level with the door's head) with a skylight over
-// the path, a screen of 18 cm posts along its south side and two more posts, two downlights in its soffit
+// the path, a screen of 18 cm posts along its south side and two more posts, an LED line in its soffit (J-L7)
 const CANOPY = { x0: 49.266, x1: 57.585, y0: 17.31, y1: 22.229, z0: 2.6, z1: 2.85, hole: [50.966, 51.966, 17.81, 20.81] };
 const POSTS = [...Array.from({ length: 13 }, (_, i) => [49.386, 18.148 + 0.25 * i]), [51.676, 21.148], [57.235, 21.148]];
 const POST = 0.18;
-const PORCH_LIGHTS = [[50.3, 18.6], [50.3, 20.3]];
+// the LED line (J-L7, in place of the two downlights): from the facade 3.0 m out; spots: spotlights along it that light
+// the paving for it (OUTDOOR surfaces take no area light), from 0.85 m off the facade so their cones stay out of the hall
+const PORCH_LINE = { x: 50.3, y0: 17.31, y1: 20.31, w: 0.012, spots: [18.15, 18.85, 19.55, 20.25] };
 // behind the glass door: the corridor and, along it towards the east, the north end of the living room (from x0, its east
 // wall's inner face at y0; the bedroom's wall along it, ending at the corridor, bed); its floor-to-ceiling east glazing
 // (x0..x1 and x2..x3, in the wall y0..y1) and south glazing (at south); a tall oak unit along the bedroom's wall (UNIT); the
@@ -1188,13 +1192,14 @@ const E = {
   down: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   globe: physical({ color: 0xffffff, roughness: 0.45, emissive: 0xffffff, emissiveIntensity: 1 }),
   led: new THREE.MeshBasicMaterial({ color: 0xffffff }),
-  // the LED profiles (each its own, as the moods dim them apart): grazing the slats, washing the floor under the
-  // wardrobe, under the bench (shelf), in the niche; and the lenses of the porch's downlights
+  // the LED profiles (each its own, as the moods dim them apart): grazing a wall (the box's), washing the floor under
+  // the wardrobe, under the bench (shelf: none now), in the niche; the line in the hall's ceiling and the porch's
   graze: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   wash: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   shelf: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   niche: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   porch: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+  line: new THREE.MeshBasicMaterial({ color: 0xffffff }),
   nicheLed: physical({ color: 0xe8e4dc, roughness: 0.35, emissive: 0xffffff, emissiveIntensity: 0 }),   // opal diffuser
   // glow of the LED strip behind the mirror on the wall around it (additive, falls off with distance from the edge)
   halo: new THREE.ShaderMaterial({
@@ -1804,8 +1809,8 @@ function setFilm(frosted) {
 }
 
 // ---------------------------------------------------------------- the ceiling, the slat wall, the wardrobe and the bench
-// The ceiling: flat plaster with two trimless downlights and, along the slats, the recessed LED profile whose light grazes
-// them from the top (its black sides, the opal diffuser 4 cm up). The ceiling is hidden for the plan view, so the sun's
+// The ceiling: flat plaster with a trimless downlight and the LED line flush in it (HALL_LINE: a black profile round
+// its opal diffuser). The ceiling is hidden for the plan view, so the sun's
 // shadow over the hall comes from an invisible roof that is always there
 function buildCeiling() {
   const put = (mat, geo) => { const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; groups.ceiling.add(m); return m; };
@@ -1813,16 +1818,12 @@ function buildCeiling() {
   roof.castShadow = true;
   roof.userData.noAO = roof.userData.occluder = true;
   R.add(roof);
-  const s0 = SLOT.y - SLOT.w / 2, s1 = SLOT.y + SLOT.w / 2, zt = H + SLOT.d;
-  put(M.ceiling, box(X0, X1, s1, Y1, H, WT, { faces: 'z' }));
-  put(M.ceiling, box(X0, X1, Y0, s0, H, WT, { faces: 'z' }));
-  put(M.ceiling, box(X0, SLOT.x0, s0, s1, H, WT, { faces: 'z' }));
-  put(M.ceiling, box(SLOT.x1, X1, s0, s1, H, WT, { faces: 'z' }));
-  put(M.dark, box(SLOT.x0, SLOT.x1, s0 - 0.001, s0, H, zt, { faces: 'Y' }));
-  put(M.dark, box(SLOT.x0, SLOT.x1, s1, s1 + 0.001, H, zt, { faces: 'y' }));
-  put(M.dark, box(SLOT.x0 - 0.001, SLOT.x0, s0, s1, H, zt, { faces: 'X' }));
-  put(M.dark, box(SLOT.x1, SLOT.x1 + 0.001, s0, s1, H, zt, { faces: 'x' }));
-  put(E.graze, box(SLOT.x0, SLOT.x1, s0, s1, zt - 0.001, zt, { faces: 'z' }));
+  put(M.ceiling, box(X0, X1, Y0, Y1, H, WT, { faces: 'z' }));
+  {
+    const { x, w } = HALL_LINE;
+    put(M.dark, box(x - w, x + w, Y0, Y1, H - 0.001, H, { faces: 'z' }));
+    put(E.line, box(x - w / 2, x + w / 2, Y0 + 0.01, Y1 - 0.01, H - 0.002, H - 0.0015, { faces: 'z' }));
+  }
   for (const [x, y] of DOWNLIGHTS) {
     put(M.dark, cyl(0.035, 0.004, 'z', [x, y, H - 0.001]));
     put(E.down, cyl(0.024, 0.002, 'z', [x, y, H - 0.0035]));
@@ -2041,7 +2042,6 @@ function buildWardrobe() {
     add(M.dark, box(bx0 + 0.02, x, SLAT_FACE, yf - 0.002, bz + 0.02, zt, { faces: 'Y' }), { shadow: false });
     const a = bx0 + 0.02 + gap, w = (x - 0.002 - a - 2 * gap) / 3;
     for (let i = 0; i < 3; i++) add(M.veneer, box(a + i * (w + gap), a + i * (w + gap) + w, yf, ns, bz, zt - gap, { faces: 'xXYz', swap: true }));
-    add(E.shelf, box(bx0 + 0.03, x - 0.01, ns - 0.04, ns - 0.028, bz - 0.002, bz, { faces: 'z' }), { shadow: false });
   }
   add(E.niche, box(x + 0.012, x + 0.022, ns - 0.003, ns, NICHE_LED[0], NICHE_LED[1], { faces: 'y' }), { shadow: false });
   // the shoe rack
@@ -2258,7 +2258,6 @@ function buildBox() {
   add(M.cab, box(x, WR.back, yf, ys, TALL.z0, TALL.z0 + 0.019, { faces: 'z' }));
   add(M.dark, box(x + 0.05, WR.back, yf, ns, top, H, { faces: 'x' }), { shadow: false });
   add(M.stoneWall, box(sx0, x - 0.003, yf, ns, seat - st, seat, { faces: 'xYzZ' }));
-  add(E.shelf, box(sx0 + 0.03, x - 0.03, ns - 0.04, ns - 0.028, seat - st - 0.002, seat - st, { faces: 'z' }), { shadow: false });
   add(M.pouf, projectUV(rbox(0.8, ns - yf - 0.02, 0.045, 0.016, [sx0 + 0.42, (yf + ns) / 2, seat + 0.0225])));
   keyBowl(x - 0.17, 15.04, seat);
   pegs();
@@ -2288,7 +2287,6 @@ function buildStoneWall() {
   add(M.stoneWall, box(SLATS.x0, SLATS.x1, Y0, yf, 0, H, { faces: 'xYZ' }));
   add(M.dark, box(51.3345, 51.3355, yf, yf + 0.0005, 0, H, { faces: 'Y' }), { shadow: false });
   add(M.stoneWall, box(bx0, nb, yf, ns, z0, z1, { faces: 'xYzZ' }));
-  add(E.shelf, box(bx0 + 0.03, nb - 0.03, ns - 0.04, ns - 0.028, z0 - 0.002, z0, { faces: 'z' }), { shadow: false });
   add(M.veneer, box(x, nb, ns, ys, 0, WR.z1, { faces: 'xyZ' }));
   add(M.veneer, box(nb, nb + 0.02, yf, ns, 0, WR.z1, { faces: 'x' }));
   for (const z of WR.shelves.slice(1).concat(WR.z1 - 0.02)) add(M.veneer, box(x + 0.02, nb, yf, ns, z, z + 0.02, { faces: 'xzZ', swap: true }));
@@ -2338,7 +2336,6 @@ function buildCurves() {
   add(M.plaster, softSlab(bx0, xc, yf, by1, r, z0, z1, bevel));
   add(M.pouf, softSlab(bx0 + 0.015, xc - 0.01, yf + 0.005, by1 - 0.015, r - 0.015, z1, z1 + cushion, 0.03));
   add(M.cloth, rbox(0.42, 0.13, 0.4, 0.055, [0, 0, 0]).rotateX(0.16).rotateZ(0.06).translate(50.92, yf + 0.085, z1 + cushion + 0.19));
-  add(E.shelf, box(bx0 + r, xc - 0.03, by1 - 0.05, by1 - 0.038, z0 - 0.002, z0, { faces: 'z' }), { shadow: false });
   for (const [hx, hz] of HOOKS.slice(0, 5)) add(M.veneer, lathe([[0, 0], [0.011, 0], [0.011, 0.028], [0.02, 0.034], [0.023, 0.043], [0.019, 0.052], [0.008, 0.056], [0, 0.056]], [0, 0, 0], 28).rotateX(-Math.PI / 2).translate(onSlat(hx), yf, hz));
   flush(G);
 }
@@ -2444,7 +2441,7 @@ function buildSurroundings(viewTex) {
 
   // outside the front door (OUT.canopy, hidden for the plan view; OUTDOOR materials): the porch's paving and the path on
   // from it, the lawn, a hedge at the plot's edge; the facade's render round the door and the band over it; the canopy
-  // round its skylight, the screen of posts and the two posts at its far corners; the downlights in its soffit
+  // round its skylight, the screen of posts and the two posts at its far corners; the LED line in its soffit
   const X = OUT.canopy = new THREE.Group();
   R.add(X);
   const o = (mat, geo, cast = true) => { const mm = new THREE.Mesh(geo, mat); mm.receiveShadow = true; mm.castShadow = cast; X.add(mm); return mm; };
@@ -2458,9 +2455,10 @@ function buildSurroundings(viewTex) {
   o(M.render, box(44.0, x1 + 0.5, YW1, y0, z0, z1 + 0.15, { faces: 'zY' }));
   for (const [a, b, c, d] of [[x0, hx0, y0, y1], [hx1, x1, y0, y1], [hx0, hx1, y0, hy0], [hx0, hx1, hy1, y1]]) o(M.canopy, box(a, b, c, d, z0, z1, { faces: 'xXyYzZ' }));
   for (const [px, py] of POSTS) o(M.post, box(px, px + POST, py, py + POST, 0, z0, { faces: 'xXyY' }));
-  for (const [lx, ly] of PORCH_LIGHTS) {
-    o(M.dark, cyl(0.035, 0.004, 'z', [lx, ly, z0 - 0.001]), false);
-    o(E.porch, cyl(0.024, 0.002, 'z', [lx, ly, z0 - 0.0035]), false);
+  {
+    const { x: lx, w, y0: ly0, y1: ly1 } = PORCH_LINE;
+    o(M.dark, box(lx - w, lx + w, ly0, ly1, z0 - 0.001, z0, { faces: 'z' }), false);
+    o(E.porch, box(lx - w / 2, lx + w / 2, ly0 + 0.01, ly1 - 0.01, z0 - 0.002, z0 - 0.0015, { faces: 'z' }), false);
   }
   // the east terrace outside the living room, a step down, under the white soffit of the roof's overhang
   o(M.pavement, box(40.2, 50.6, 8.46, GLAZING.y0, -0.12, -0.1, { faces: 'Z' }), false);
@@ -2534,8 +2532,8 @@ const DEV_WALLS = {
   J1: { y: Y1, n: [0, -1], u: () => SWITCHES[0] },                   // the facade wall, between the front door and the fuse board
 };
 const CIRCUITS = {
-  hall: { label: 'The hall: the downlights, the slot over the hooks and the LED lines', ch: ['down', 'graze', 'wash', 'shelf', 'niche'] },
-  porch: { label: 'The porch: the downlights in the canopy', ch: ['porch'] },
+  hall: { label: 'The hall: the downlight, the LED line in the ceiling and the LED lines', ch: ['down', 'graze', 'wash', 'shelf', 'niche'] },
+  porch: { label: 'The porch: the LED line in the canopy', ch: ['porch'] },
 };
 const CIRCUIT_OF = {};
 for (const [c, { ch }] of Object.entries(CIRCUITS)) for (const k of ch) CIRCUIT_OF[k] = c;
@@ -2681,38 +2679,30 @@ function buildLights() {
     L.area.push(a);
     return a;
   };
-  // the slot: its light leaves 25 degrees off the vertical, towards the slats, and grazes them from the top
-  {
-    const x = (SLOT.x0 + SLOT.x1) / 2, a = THREE.MathUtils.degToRad(25), z = H + SLOT.d - 0.004;
-    L.graze = area(SLOT.x1 - SLOT.x0 - 0.02, 0.014, SU(x, SLOT.y, z), SU(x, SLOT.y - Math.sin(a), z - Math.cos(a)));
-  }
+  // the LED line in the ceiling (J-L1), facing down (its width along x, its length along y)
+  L.line = area(HALL_LINE.w, Y1 - Y0 - 0.04, SU(HALL_LINE.x, (Y0 + Y1) / 2, H - 0.004));
   // each design's own lines (L.design: the designs a light is in, its mood channel, a factor on the channel's base)
   const own = (designs, ch, light, k = 1) => { L.design.push({ designs, ch, light, k }); return light; };
   const wx = WR.x, ns = WR.side[0], ys = WR.side[1], yf = SLAT_FACE;
-  // as drawn: the wash on the shoe rack under the wardrobe and on the floor under the rack, the line under the bench, the
+  // as drawn: the wash on the shoe rack under the wardrobe and on the floor under the rack, the
   // niche's profile (facing the slats across it; the stone wall's niche has it too)
   own(['slats'], 'wash', area(0.012, Y1 - ys - 0.06, SU(wx + 0.03, (ys + Y1) / 2, WR.z0 - 0.004)));
   own(['slats'], 'wash', area(0.012, Y1 - ys - 0.06, SU(RACK.x0 + 0.026, (ys + Y1) / 2, RACK.z - 0.004)));
-  own(['slats'], 'shelf', area(wx - BENCH.x0 - 0.06, 0.012, SU((BENCH.x0 + wx) / 2, ns - 0.034, BENCH.z0 - 0.004)));
   {
     const zm = (NICHE_LED[0] + NICHE_LED[1]) / 2, x = wx + 0.017;
     own(['slats', 'stone'], 'niche', area(0.01, NICHE_LED[1] - NICHE_LED[0], SU(x, ns - 0.004, zm), SU(x, ns - 1, zm)));
   }
   // the alternatives: the line under the tall wardrobe washing the floor
   own(ALT, 'wash', area(0.012, Y1 - ys - 0.04, SU(wx + 0.026, (ys + Y1) / 2, TALL.z0 - 0.004)));
-  // box: the niche's part of the floor line, the line in the ceiling grazing the wardrobe's doors, the one under the slab
+  // box: the niche's part of the floor line, the line in the ceiling grazing the wardrobe's doors
   own(['box'], 'wash', area(0.012, ys - yf - 0.02, SU(wx + 0.026, (yf + ys) / 2, TALL.z0 - 0.004)));
   {
     const a = THREE.MathUtils.degToRad(14), c = SU(wx - 0.018, (ys + Y1) / 2, H - 0.004);
     own(['box'], 'graze', area(Y1 - ys - 0.04, 0.012, c, c.clone().add(SU(Math.sin(a), 0, -Math.cos(a)))), 0.6);
   }
-  own(['box'], 'shelf', area(wx - SLAB.x0 - 0.06, 0.012, SU((SLAB.x0 + wx) / 2, ns - 0.034, SLAB.seat - SLAB.t - 0.004)), 2);
-  // stone: the line under the block
-  own(['stone'], 'shelf', area(WR.back - BLOCK.x0 - 0.06, 0.012, SU((BLOCK.x0 + WR.back) / 2, ns - 0.034, BLOCK.z0 - 0.004)));
-  // curves: the line under the bench, the arched niche's profile (up its side, facing across it)
+  // curves: the arched niche's profile (up its side, facing across it)
   {
     const xc = wx - COLUMN.d, a0 = SOFT.x0 + SOFT.r, spring = COLUMN.top - (COLUMN.y1 - COLUMN.y0) / 2, zm = (COLUMN.sill + 0.03 + spring) / 2;
-    own(['curves'], 'shelf', area(xc - 0.03 - a0, 0.012, SU((a0 + xc - 0.03) / 2, SOFT.y1 - 0.044, SOFT.z0 - 0.004)));
     own(['curves'], 'niche', area(0.01, spring - COLUMN.sill - 0.03, SU(xc + 0.013, COLUMN.y0 + 0.004, zm), SU(xc + 0.013, COLUMN.y0 + 1, zm)), 0.6);
   }
   // the corridor's light, seen through the opening (it falls off before it reaches far into the hall)
@@ -2728,8 +2718,8 @@ function buildLights() {
     L.living.lookAt(SU(x, Y0 + 1, z));
     scene.add(L.living);
   }
-  // the porch's downlights (no shadows: their cones stop short of the facade)
-  for (const [x, y] of PORCH_LIGHTS) {
+  // the porch's LED line, as spotlights along it on the paving (no shadows: their cones stop short of the facade)
+  for (const [x, y] of PORCH_LINE.spots.map((y) => [PORCH_LINE.x, y])) {
     const s = new THREE.SpotLight(0xffffff, 1, 0, THREE.MathUtils.degToRad(26), 0.7, 2);
     s.position.copy(SU(x, y, CANOPY.z0 - 0.01));
     s.target.position.copy(SU(x, y, 0));
@@ -2839,9 +2829,9 @@ function kelvinRaw(k) {
   return new THREE.Color().setRGB(c(r), c(g), c(b), THREE.SRGBColorSpace);
 }
 
-// Four moods. The lamps: down: the two downlights; graze: the LED lines grazing a wall (the slot over the corridor wall;
-// the box's wardrobe doors); wash: the lines washing the floor under the wardrobe; shelf: the one under
-// the bench; niche: the niche's profile; porch: the downlights in the canopy outside.
+// Four moods. The lamps: down: the downlight and the LED line in the ceiling; graze: the box's line grazing its wardrobe
+// doors; wash: the lines washing the floor under the wardrobe; shelf: (none: no line under the bench since 2026-12-04);
+// niche: the niche's profile; porch: the LED line in the canopy outside.
 // tint: the lamps' colour as the eye sees it (set directly: the kelvin approximation drops blue too steeply this warm);
 // living: the living room's lamps, seen (and their light coming in) through the glass door;
 // sky: the sun's place, under the horizon, for the dusk outside. Day: daylight only: the sun in the west coming in through
@@ -2853,23 +2843,24 @@ const MOODS = {
   night: { label: 'Night', down: 0, graze: 0, wash: 0.55, shelf: 0.4, niche: 0.3, porch: 0, living: 0.02, tint: '#ffdcb8', exposure: 2.4, sky: [-16, 335], bloom: 1.0 },
   day: { label: 'Day', day: true, down: 0, graze: 0, wash: 0, shelf: 0, niche: 0, porch: 0, living: 0, tint: '#ffffff', exposure: 1.25, bloom: 30 },
 };
-const BASE = { down: 6, graze: 380, wash: 18, shelf: 14, niche: 30, porch: 6, downLens: 30, strip: 7, corridor: 1.0, sky: 2.4, living: 1.4 };
+const BASE = { down: 6, line: 90, graze: 380, wash: 18, shelf: 14, niche: 30, porch: 4, downLens: 30, strip: 7, corridor: 1.0, sky: 2.4, living: 1.4 };
 function applyBacklight() {}
 function applyMood(key) {
   const m = moodNow(key), c = new THREE.Color(m.tint);      // (each channel as its switch has it)
   for (const s of L.down) { s.color.copy(c); s.intensity = BASE.down * m.down; s.visible = inScene(m, 'down'); }
   E.down.color.copy(c).multiplyScalar(m.down > 0 ? BASE.downLens * (0.4 + 0.6 * m.down) : 0.02);
   for (const k of ['graze', 'wash', 'shelf', 'niche']) E[k].color.copy(c).multiplyScalar(m[k] > 0 ? BASE.strip * (0.4 + 0.6 * m[k]) : 0.03);
-  L.graze.color.copy(c);
-  L.graze.intensity = BASE.graze * m.graze;
-  L.graze.visible = inScene(m, 'graze');
+  L.line.color.copy(c);
+  L.line.intensity = BASE.line * m.down;
+  L.line.visible = inScene(m, 'down');
+  E.line.color.copy(c).multiplyScalar(m.down > 0 ? BASE.strip * (0.4 + 0.6 * m.down) : 0.03);
   for (const { designs, ch, light, k } of L.design) {
     light.color.copy(c);
     light.intensity = BASE[ch] * k * m[ch];
     light.visible = inScene(m, ch) && designs.includes(designKey);
   }
   for (const p of L.porch) { p.color.copy(c); p.intensity = BASE.porch * m.porch; p.visible = inScene(m, 'porch'); }
-  E.porch.color.copy(c).multiplyScalar(m.porch > 0 ? BASE.downLens : 0.02);
+  E.porch.color.copy(c).multiplyScalar(m.porch > 0 ? BASE.strip * (0.4 + 0.6 * m.porch) : 0.03);
   L.corridor.intensity = BASE.corridor * (m.day ? 1.5 : 1);
   renderer.toneMappingExposure = m.exposure * roomEv();
   bloom.threshold = m.bloom;
@@ -3089,24 +3080,24 @@ function renderLegend() {
     box: [
       ['Wood box', 'the corridor wall and the wardrobe one volume of flush ' + wn + ', floor to ceiling, the grain upright, 3 mm joints: three panels on the wall, the wardrobe\'s doors, and a door and a panel closing the pipes\' cupboard at the corner; a reveal at the head, a gap at the foot', wood.swatch],
       ['Wardrobe', tall + '; its doors grazed by a line of light in the ceiling', frontsC],
-      ['Bench', 'a 6 cm slab of ' + stone.label + ' along the wood at seat height, floating, lit under its edge; a seat pad in ' + pouf.label + '; nine pegs in ' + metal.label, stone.swatch],
+      ['Bench', 'a 6 cm slab of ' + stone.label + ' along the wood at seat height, floating; a seat pad in ' + pouf.label + '; nine pegs in ' + metal.label, stone.swatch],
     ],
     stone: [
-      ['Stone wall', stone.label + ', honed, over the corridor wall floor to ceiling and into the niche, grazed by the light from the ceiling; nine pegs in ' + metal.label, stone.swatch],
-      ['Bench', 'a block of the same stone, 36 cm high, floating 10 cm off the floor along the wall and on into the open niche, lit under its edge', stone.swatch],
+      ['Stone wall', stone.label + ', honed, over the corridor wall floor to ceiling and into the niche; nine pegs in ' + metal.label, stone.swatch],
+      ['Bench', 'a block of the same stone, 36 cm high, floating 10 cm off the floor along the wall and on into the open niche', stone.swatch],
       ['Wardrobe', tall + '; at its end the open niche in ' + wn, frontsC],
     ],
     curves: [
       ['Column', 'plaster, floor to ceiling at the wardrobe\'s end in front of the pipes, 8 cm proud of the doors, its corner rounded; an arched niche in it lit from its side, a dried branch in a vase', paintColor],
-      ['Bench', 'built in, plaster, rounded at the opening\'s end and on every edge, floating, lit under it; a cushion in ' + pouf.label + ', a linen pillow; five round knobs in ' + wn, pouf.color],
+      ['Bench', 'built in, plaster, rounded at the opening\'s end and on every edge, floating; a cushion in ' + pouf.label + ', a linen pillow; five round knobs in ' + wn, pouf.color],
       ['Wardrobe', tall, frontsC],
     ],
   }[designKey];
   const light = {
-    slats: 'LED profiles grazing the hook wall, washing the floor under the wardrobe and under the bench, in the niche',
-    box: 'LED lines grazing the wood from the ceiling, along the wall and in front of the wardrobe, washing the floor under the wardrobe and under the slab',
-    stone: 'an LED profile grazing the stone from the ceiling; lines washing the floor under the wardrobe and under the block, one in the niche',
-    curves: 'an LED profile grazing the corridor wall from the ceiling; lines washing the floor under the wardrobe and under the bench, one in the arched niche',
+    slats: 'LED lines washing the floor under the wardrobe, a profile in the niche',
+    box: 'an LED line in the ceiling grazing the wardrobe\'s doors, lines washing the floor under the wardrobe',
+    stone: 'LED lines washing the floor under the wardrobe, one in the niche',
+    curves: 'LED lines washing the floor under the wardrobe, one in the arched niche',
   }[designKey];
   const rows = [
     ['Design', DESIGNS[designKey].label + ': ' + DESIGNS[designKey].desc, '#8f877d'],
@@ -3115,7 +3106,7 @@ function renderLegend() {
     ['Mirror', 'over the whole kitchen-side wall, floor to ceiling, frameless, ' + p.mirrorLabel, p.mirror],
     ['Floor', 'porcelain tiles, 120 × 120 cm, ' + TILE_STRUCTS[tileStruct].desc + ', ' + (tileKey ? TILE_COLOURS[tileKey].label.toLowerCase() : 'your colour (' + tileColor + ')') + ', laid from the middle of the hall', tileColor],
     ['Doors', 'front door in anthracite aluminium (RAL 7016) with a glass sidelight and a recessed mat; ' + (hallKey === 'pivot' ? 'a glass pivot door to the corridor in a slim anthracite steel frame, turning on a pivot 18 cm from its ' + (pivotSide === 'mirror' ? 'right jamb (by the mirror)' : 'left jamb (by the coat hooks)') + ', its longer part opening into the ' + (swingKey === 'hall' ? 'hall' : 'living room') : 'a frameless glass sliding door to the corridor'), '#383b3e'],
-    ['Light', 'two trimless downlights; ' + light, '#ffe2c2'],
+    ['Light', 'a trimless downlight, and an LED line flush in the ceiling carrying the porch\'s on through the front door to the corridor wall; ' + light + '; outside, the LED line in the canopy', '#ffe2c2'],
     ['Switches', DEVCOLORS[devColor].label + ' double switch by the front door: the hall; the porch', DEVCOLORS[devColor].swatch],
   ];
   $('legend').innerHTML = rows.map(([k, v, c]) => `<li><i style="background:${c}"></i><span><b>${k}</b> · ${v}</span></li>`).join('');

@@ -1861,7 +1861,7 @@ function applyWall(key) {
   for (const [k, g] of Object.entries(CABINET.fronts)) g.visible = k === cabFrontKey();
   groups.ledge.visible = W.ledge;
   groups.ledgeAlt.visible = !W.ledge;
-  VANITIES.street.leds.length = 1;
+  VANITIES.street.leds.length = 0;
   if (W.led) VANITIES.street.leds.push(W.led);
   if (L.pend.length) applyMood(moodKey);
   renderer.shadowMap.needsUpdate = true;
@@ -2105,12 +2105,13 @@ function vProps({ soap, tray, towels, vase }) {
 // The antoniolupi Street basin as drawn in the house model: between two parallel lines - the front lip and the
 // backsplash - the marble top changes height, raised at the sides and sunk into a 51 cm basin that drains through
 // a slot along the backsplash; under it a drawer in the style's wood, floating 34.5 cm off the floor. Backlit: an LED
-// line between the backsplash and the mirror, and a floor wash under the unit (leds; applyWall adds the LED line
-// of the niche or cubby under the cabinet over the WC, for its light).
+// line between the backsplash and the mirror (Q-L6); no floor wash under the unit (Q-L5 dropped: the user, 2026-12-04).
+// leds: the lines under the unit, none now (applyWall would add the LED line of the niche or cubby under the cabinet
+// over the WC, for its light).
 const VANITIES = {
   street: {
     label: 'Street', desc: 'antoniolupi Street', depth: 0.4, radiatorDz: 0,
-    leds: [{ x: ST.front - 0.03, y0: Y0 + 0.01, y1: Y1 - 0.01, z: ST.drawer[0] }],
+    leds: [],
     props: {},
     basin: () => 'antoniolupi Street, ' + STONES[stoneKey].label + ', backlit',
     build() {
@@ -2543,8 +2544,8 @@ function kelvinRaw(k) {
   return new THREE.Color().setRGB(c(r), c(g), c(b), THREE.SRGBColorSpace);
 }
 
-// The room has no daylight: three moods of its own lights. pend: the pendant; led: the backlit basin and the
-// floor wash under it; down: the downlight over the WC; candle: the two candles; cove: the lit
+// The room has no daylight: three moods of its own lights. pend: the pendant; led: the backlit basin (the line under
+// the mirror); down: the downlight over the WC; candle: the two candles; cove: the lit
 // recess, when the ceiling has one. tint: the colour
 // of the lamps as the eye sees it (set directly: the kelvin approximation drops blue too steeply this warm).
 // sky only sets the dark outside.
