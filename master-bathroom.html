@@ -1703,28 +1703,31 @@ function applyDownlights(m) {
   for (const s of L.down) s.visible = inScene(m, 'down') && (!s.userData.only || s.userData.only === layoutKey);
 }
 
-// two vertical tube towel warmers on a wall running along x (its face at wallY), standing 7 cm into the room
-// (dir +1 from the door wall, -1 from the window wall); slim tubes, 3.2 cm across, on 1.6 cm feed pipes. A bath
-// towel, folded lengthwise to 22 cm, hangs over the top of the one at x = hang, its halves either side of the tube
-// (user, 2026-10-24)
-function towelWarmers(xs, wallY, dir, hang) {
+// the electric towel warmer on a wall running along x (its face at wallY; dir +1 from the door wall, -1 from the window
+// wall), as the one chosen (user, 2026-12-16; hidden installation, 2 heated bars, from the seller's dimension drawing):
+// two bars 80.5 cm long, 2 cm across, 20 cm apart (xs), their tops 165 cm over the floor, each held near its top by one
+// round mount standing 7 cm out of the wall (the bar runs through it behind its front); the control, a mount of the
+// same size with a black face, at x = ctrl. A bath towel, folded lengthwise to 22 cm, hangs over the top of the bar at
+// x = hang, its halves either side of the bar and its mount (user, 2026-10-24)
+const WARMER = { top: 1.65, len: 0.805, r: 0.010, out: 0.07, hub: 0.0225, rose: 0.031, drop: 0.075, axis: 0.048 };
+function towelWarmers(xs, wallY, dir, hang, ctrl) {
+  const W = WARMER, zm = W.top - W.drop;
+  const mount = (x) => {
+    add(M.metal, cyl(W.rose, 0.005, 'y', [x, wallY + dir * 0.0025, zm], 40));
+    add(M.metal, cyl(W.hub, W.out, 'y', [x, wallY + dir * W.out / 2, zm], 40));
+  };
   for (const x of xs) {
-    const y = wallY + dir * 0.07, ym = (y + wallY) / 2, yw = wallY + dir * 0.003, z0 = 0.75, z1 = 1.35, zb = z1 - 0.08, zp = z0 - 0.05;
-    const r = 0.016, rp = 0.008;
-    add(M.metal, cyl(r, z1 - z0, 'z', [x, y, (z0 + z1) / 2], 32));
-    add(M.metal, cyl(r, 0.008, 'z', [x, y, z1 + 0.004], 32, r - 0.004));
-    add(M.metal, cyl(r, 0.008, 'z', [x, y, z0 - 0.004], 32));
-    add(M.metal, cyl(0.006, 0.07, 'y', [x, ym, zb], 12));
-    add(M.metal, cyl(0.014, 0.006, 'y', [x, yw, zb], 20));
-    add(M.metal, cyl(rp, 0.05, 'z', [x, y, z0 - 0.025], 20));
-    add(M.metal, sphere(rp, [x, y, zp], 16));
-    add(M.metal, cyl(rp, 0.07, 'y', [x, ym, zp], 20));
-    add(M.metal, cyl(0.018, 0.006, 'y', [x, yw, zp], 24));
+    mount(x);
+    add(M.metal, cyl(W.r, W.len, 'z', [x, wallY + dir * W.axis, W.top - W.len / 2], 28));
+  }
+  if (ctrl !== undefined) {
+    mount(ctrl);
+    add(M.dark, cyl(W.hub - 0.002, 0.0016, 'y', [ctrl, wallY + dir * (W.out + 0.0008), zm], 40), { shadow: false });
   }
   if (hang === undefined) return;
   const w = 0.22;
-  drapeTowel(M.towel2, { x: hang, z: 1.351, y0: dir > 0 ? wallY + 0.012 : wallY - 0.012 - w, w, back: 0.42, front: 0.5, ri: 0.0175, phase: 1.1,
-    wave: 1.8, post: wallY + dir * 0.07, sag: 3 });
+  drapeTowel(M.towel2, { x: hang, z: W.top + 0.001, y0: dir > 0 ? wallY + 0.012 : wallY - 0.012 - w, w, back: 0.42, front: 0.5, ri: 0.032, phase: 1.1,
+    wave: 1.8, post: wallY + dir * W.axis, sag: 3 });
 }
 
 function buildFreeLayout() {
@@ -1733,7 +1736,7 @@ function buildFreeLayout() {
   add(M.slab, box(X0 + 0.015, SCREEN.x, Y0, Y0 + 0.015, 0, WT, { faces: 'Y' }));
   // towel warmers on the window wall between the bath and the window, towards the corner where the bath
   // leaves room behind it (10-15 cm; nearer the window it all but touches the wall)
-  towelWarmers([10.75, 10.95], Y1, -1, 10.75);
+  towelWarmers([10.75, 10.95], Y1, -1, 10.75, 11.15);
   // shower glass from the door wall, in a bronze wall channel, floor to ceiling; linear drain along the plinth
   add(M.glass, box(SCREEN.x - 0.005, SCREEN.x + 0.005, SCREEN.y0, SCREEN.y1, 0.004, H - 0.003, { faces: 'xX' }), { shadow: false });
   add(M.glassEdge, box(SCREEN.x - 0.005, SCREEN.x + 0.005, SCREEN.y0, SCREEN.y1, 0.004, H - 0.003, { faces: 'YzZ' }), { shadow: false });
@@ -1824,7 +1827,7 @@ function buildHouseLayout() {
   add(M.metal, box(HSCREEN.x - 0.011, HSCREEN.x + 0.011, Y0, Y0 + 0.018, 0, H, { faces: 'xXY' }));
   HDRAIN.floor = showerFloor(HDRAIN);
   // towel warmers on the window wall between the bath and the window, at the shower's open end
-  towelWarmers([11.165, 11.365], Y1, -1, 11.365);
+  towelWarmers([11.065, 11.265], Y1, -1, 11.265, 11.465);
   // the bath: a stone apron with the white bath set into it
   add(M.slab, box(X0 + 0.015, bx1, by0, by1, 0, deck, { faces: 'XY' }));
   buildHouseBath();

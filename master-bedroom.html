@@ -314,8 +314,9 @@ const RUGS = [[50.95, 53.1, 9.12, 11.72], [54.0, 56.25, 11.93, 12.57]];
 // black, a short arm out from a round plate, the head angled down at the pillow)
 const TRACK = { y: 12.25, w: 0.025, r: 0.028, len: 0.11, drop: 0.05 };
 const TRACKS = [
-  { x0: 51.3, x1: 53.3, list: 'spot', lens: 'spot', spots: [
-    { x: 51.45, at: [50.95, 12.45, 0.78], a: 22, sh: true }, { x: 52.3, at: [52.4, 10.5, 0.45], a: 26 }, { x: 53.15, at: [53.3, 12.3, 0], a: 26 }] },
+  // (2026-12-13, user: the bedroom's is an LED strip, not a magnetic track: led: a slim black profile flush in the ceiling,
+  // its opal diffuser, in the track's place and on its channel; no spots on it)
+  { x0: 51.3, x1: 53.3, list: 'spot', lens: 'spot', led: true, spots: [] },
   { x0: 54.25, x1: 56.25, list: 'wdown', lens: 'wspot', spots: [
     { x: 54.45, at: [54.7, 12.8, 1.0], a: 24, sh: true }, { x: 55.25, at: [55.95, 11.7, 1.0], a: 24, sh: true }, { x: 56.05, at: [56.1, 12.8, 1.0], a: 24, sh: true }] },
 ];
@@ -1232,6 +1233,7 @@ const M = {
 };
 // emissive surfaces, driven by the light mood
 const E = {
+  down: new THREE.MeshBasicMaterial({ color: 0xffffff }),     // the bedroom's LED strip in the ceiling
   spot: new THREE.MeshBasicMaterial({ color: 0xffffff }),     // the track spots' lenses: the bedroom's,
   wspot: new THREE.MeshBasicMaterial({ color: 0xffffff }),    // the wardrobe's
   readE: new THREE.MeshBasicMaterial({ color: 0xffffff }),    // the reading lights' lenses
@@ -1938,6 +1940,11 @@ function buildCeiling() {
   // target on a stem from the track, a dark face, the lens in it (none of it casts shadows)
   for (const T of TRACKS) {
     const { y, w, r, drop } = TRACK, lens = E[T.lens];
+    if (T.led) {
+      put(M.trim, box(T.x0, T.x1, y - 0.016, y + 0.016, H - 0.001, H, { faces: 'z' }));
+      put(E.down, box(T.x0 + 0.006, T.x1 - 0.006, y - 0.01, y + 0.01, H - 0.002, H - 0.001, { faces: 'z' }));
+      continue;
+    }
     put(M.trim, box(T.x0, T.x1, y - w / 2, y + w / 2, H - 0.001, H, { faces: 'z' }));
     put(M.dark, box(T.x0 + 0.004, T.x1 - 0.004, y - 0.006, y + 0.006, H - 0.0015, H - 0.001, { faces: 'z' }));
     for (const p of T.spots) {
@@ -3019,6 +3026,8 @@ function buildLights() {
     if (ch) L.area.push([a, ch, k]);
     return a;
   };
+  // the bedroom's LED strip in the ceiling, facing down (on the track's channel, 30 times a spot's base)
+  for (const T of TRACKS) if (T.led) area('down', 30, T.x1 - T.x0 - 0.02, 0.02, SU((T.x0 + T.x1) / 2, TRACK.y, H - 0.004));
   // the bed wall's wash: the panel's top, tilted at the wall (the slats: from the ceiling's slot, setBedWall)
   L.cove = area('cove', 1, PANEL.y1 - PANEL.y0 - 0.04, 0.02, V3(), null);
   // the niche: under its top, lighting the shelves down to the dressing top
@@ -3090,7 +3099,7 @@ const WALLS = {
 const G_PIER = 10.105, G_COL = Y1 - 0.5;
 // what the rockers work: lamp channels (applyMood), or (none) something not in this model
 const CIRCUITS = {
-  down: { label: 'Track (bedroom)', ch: ['down'] },
+  down: { label: 'LED strip in the ceiling (bedroom)', ch: ['down'] },
   leds: { label: 'LED lines: the curtain pocket by the east glazing, the bed wall, the niche and the mirror', ch: ['pocket', 'cove', 'niche'] },
   readE: { label: 'Reading light, east side', ch: ['readE'] },
   readW: { label: 'Reading light, west side', ch: ['readW'] },
@@ -3514,7 +3523,7 @@ function applyMood(key) {
   for (const [a, ch, k] of L.area) { a.color.copy(c); a.intensity = BASE[ch] * k * lv(ch) * (ch === 'wled' && !a.userData.open ? wk : 1); a.visible = shown(ch); }
   M.tube.emissive.copy(c); M.tube.emissiveIntensity = lv('cor') > 0.1 ? 1.6 * (0.3 + 0.7 * lv('cor')) : 0;
   for (const [e, ch] of Object.entries(LENS)) E[e].color.copy(c).multiplyScalar(lv(ch) > 0 ? BASE.lens * (0.4 + 0.6 * lv(ch)) : 0.02);
-  for (const ch of ['pocket', 'cove', 'niche', 'wled', 'step']) E[ch].color.copy(c).multiplyScalar(lv(ch) > 0 ? BASE.strip * (0.4 + 0.6 * lv(ch)) : 0.03);
+  for (const ch of ['down', 'pocket', 'cove', 'niche', 'wled', 'step']) E[ch].color.copy(c).multiplyScalar(lv(ch) > 0 ? BASE.strip * (0.4 + 0.6 * lv(ch)) : 0.03);
   M.curtain.emissive.copy(c).multiply(M.curtain.color).multiplyScalar(lv('pocket') > 0 ? BASE.pocket * lv('pocket') : 0);
   renderer.toneMappingExposure = m.exposure * roomEv();
   bloom.threshold = m.bloom;
@@ -3572,7 +3581,7 @@ async function applyPalette(key) {
   applyPhoto(M.marble, await photoTexture(stone.photo), { rough: stone.rough, polish: stone.polish });
   dropTextures(textureKeys());
   dropPhotos();
-  if (L.spot.length) applyMood(moodKey);
+  if (L.area.length) applyMood(moodKey);
   renderer.shadowMap.needsUpdate = true;
   renderLegend();
 }
@@ -3618,7 +3627,7 @@ function applyPaint(color, key = null, refresh = true) {
   $('paint-custom').value = color;
   $('paint-name').textContent = key ? PAINTS[key].label : 'Your colour, ' + color;
   if (!refresh) return;
-  if (L.spot.length) applyMood(moodKey);      // (the exposure follows the paint)
+  if (L.area.length) applyMood(moodKey);      // (the exposure follows the paint)
   renderLegend();
   dirty = true;
 }
@@ -3703,7 +3712,7 @@ function renderLegend() {
     ['Doors', 'flush leaves lacquered a shade lighter than the walls, black levers: from the corridor, in a reverse concealed frame (flush with the hallway, set back in the wall on this side, opening into the room), and from the wardrobe into the master bathroom; into the wardrobe a pocket door, sliding into the bed wall towards the corridor (no casing, the reveals plastered): ' + PDOORS[pdoorKey].legend + ' (a click slides it)', M.lacquer.color.getStyle()],
     ['Balcony', "the terrace's east strip outside the glazing: decking of thermo-treated ash, 14.5 cm boards, level with the floor; a glass balustrade, 1 m high; the roof's overhang over it lined " + (soffitKey === 'render' ? 'in white render, as on the facade' : 'with larch boards, 9.6 cm'), soffitKey === 'render' ? '#e9e7e2' : '#b0916b'],
     ['Hallway', 'outside the bedroom\'s door, as in the Kitchen & living page: from the lobby north to a fixed window floor to ceiling, three ' + wn + ' panels on the bedroom\'s wall, the powder room\'s flush door, three small downlights; off it the stairs down to the lower floor round the powder room in three arms, clad in ' + wn + ' as solid blocks (treads flush with wooden risers, no nosings), a black steel handrail on the inner side, LED step lights, a glass balustrade over the last arm; over the corner landing a fixed window 1 m wide in the west facade, the full height of the floor (in the model an opening, glazed here)', wood.swatch],
-    ['Light', 'black magnetic tracks flush in the ceilings, in one line down the wardrobe\'s aisle and through the opening into the bedroom, three spots on each; the reading lights; LED lines in the curtains\' pocket, on the bed wall, in the niche, upright by the mirror, under the bed and the nightstands, in the wardrobe; by the door split switches for the lights (the spots, the LED lines) and the blinds, by the bed a socket and a split switch either side, as in the electro drawing', '#ffe2c2'],
+    ['Light', 'in one line in the ceilings: an LED strip in a slim black profile in the bedroom (2 m), a black magnetic track with three spots down the wardrobe\'s aisle; the reading lights; LED lines in the curtains\' pocket, on the bed wall, in the niche, upright by the mirror, under the bed and the nightstands, in the wardrobe; by the door split switches for the lights (the spots, the LED lines) and the blinds, by the bed a socket and a split switch either side, as in the electro drawing', '#ffe2c2'],
   ];
   $('legend').innerHTML = rows.map(([k, v, c]) => `<li><i style="background:${c}"></i><span><b>${k}</b> · ${v}</span></li>`).join('');
 }
